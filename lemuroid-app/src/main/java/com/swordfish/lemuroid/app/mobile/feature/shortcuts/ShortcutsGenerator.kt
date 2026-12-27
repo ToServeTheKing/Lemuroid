@@ -21,6 +21,7 @@ import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Streaming
 import retrofit2.http.Url
+import java.io.File
 import java.io.InputStream
 
 class ShortcutsGenerator(
@@ -53,8 +54,10 @@ class ShortcutsGenerator(
         withContext(Dispatchers.IO) {
             val result =
                 runCatching {
-                    // Prefer custom cover URI (local file) if set
-                    if (game.coverFrontUrl?.startsWith("file:") == true) {
+                    val cover = CoverUtils.coverSource(game)
+                    if (cover is File) {
+                        BitmapFactory.decodeFile(cover.path).cropToSquare()
+                    } else if (game.coverFrontUrl?.startsWith("file:") == true) {
                         val uri = Uri.parse(game.coverFrontUrl)
                         val inputStream = appContext.contentResolver.openInputStream(uri)
                         BitmapFactory.decodeStream(inputStream).cropToSquare()

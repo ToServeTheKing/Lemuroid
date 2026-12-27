@@ -6,6 +6,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.imageLoader
 import coil.load
+import coil.map.Mapper
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import com.swordfish.lemuroid.common.drawable.CompactCoverPlaceholderDrawable
@@ -14,6 +15,7 @@ import com.swordfish.lemuroid.common.graphics.ColorUtils
 import com.swordfish.lemuroid.common.kotlin.megaBytes
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.storage.RetroArchFolder
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 
@@ -24,16 +26,22 @@ object CoverUtils {
     ) {
         if (imageView == null) return
 
-        imageView.load(game.coverFrontUrl, imageView.context.imageLoader) {
+        imageView.load(game, imageView.context.imageLoader) {
             val fallbackDrawable = getFallbackDrawable(game)
-            fallback(fallbackDrawable)
             error(fallbackDrawable)
         }
     }
 
+    /** A cover the user picked, then RetroArch's, then the one on the web. */
+    fun coverSource(game: Game): Any? =
+        game.coverFrontUrl?.takeIf { it.startsWith("file:") }
+            ?: RetroArchFolder.coverFile(game)
+            ?: game.coverFrontUrl
+
     fun buildImageLoader(applicationContext: Context): ImageLoader =
         ImageLoader
             .Builder(applicationContext)
+            .components { add(Mapper<Game, Any> { game, _ -> coverSource(game) }) }
             .diskCache(
                 DiskCache
                     .Builder()

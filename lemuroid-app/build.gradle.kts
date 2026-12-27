@@ -16,8 +16,8 @@ android {
     defaultConfig {
         // Phones only; the 64-bit x86 build is for the emulator and comes from the debug variant.
         if (gradle.startParameter.taskNames.any { "Release" in it }) ndk.abiFilters += "arm64-v8a"
-        versionCode = 258
-        versionName = "1.18.0-shared.2" // Always remember to update Cores Tag!
+        versionCode = 259
+        versionName = "1.18.0-shared.3" // Always remember to update Cores Tag!
         applicationId = "com.swordfish.lemuroid.shared"
     }
     flavorDimensions += listOf("opensource", "cores")

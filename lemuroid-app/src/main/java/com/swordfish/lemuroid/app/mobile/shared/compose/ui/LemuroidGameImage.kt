@@ -24,8 +24,8 @@ fun LemuroidGameImage(
     game: Game,
 ) {
     val context = LocalContext.current
-    var failed by remember(game.coverFrontUrl) {
-        mutableStateOf(game.coverFrontUrl == null)
+    var failed by remember(game.id, game.coverFrontUrl) {
+        mutableStateOf(false)
     }
 
     val imageModifier =
@@ -46,7 +46,7 @@ fun LemuroidGameImage(
         )
     } else {
         AsyncImage(
-            model = ImageRequest.Builder(context).data(game.coverFrontUrl).build(),
+            model = ImageRequest.Builder(context).data(game).build(),
             contentDescription = game.title,
             modifier = imageModifier,
             onError = { failed = true },

@@ -33,7 +33,7 @@ fun LemuroidSmallGameImage(
         model =
             ImageRequest
                 .Builder(LocalContext.current)
-                .data(game.coverFrontUrl)
+                .data(game)
                 .build(),
         contentDescription = game.title,
         modifier =
@@ -41,7 +41,6 @@ fun LemuroidSmallGameImage(
                 .fillMaxWidth()
                 .aspectRatio(1.0f)
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
-        fallback = fallbackPainter,
         error = fallbackPainter,
         contentScale = ContentScale.Crop,
     )
