@@ -30,6 +30,7 @@ class GameViewModelSaves(
     private val sideEffects: GameViewModelSideEffects,
 ) {
     private var knownAutoSaveDate: Long? = null
+    private var savesBlocked = false
     private var currentQuickSave: SaveState? = null
 
     data class SaveSnapshot(
@@ -74,6 +75,15 @@ class GameViewModelSaves(
         }
     }
 
+    /**
+     * The engine starts a game without its save when the file is larger than the game's memory.
+     * Playing on would then write an empty save over the real one, so nothing is saved from such a session.
+     */
+    suspend fun isSaveLoaded(saveRAM: ByteArray?): Boolean {
+        savesBlocked = saveRAM != null && saveRAM.size > LibretroDroidSession.serializeSRAM().size
+        return !savesBlocked
+    }
+
     /** Remembers which auto save this session is based on. */
     suspend fun onAutoSaveKnown() {
         knownAutoSaveDate = statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID).date
@@ -103,6 +113,7 @@ class GameViewModelSaves(
     }
 
     suspend fun writeSaveSnapshot(snapshot: SaveSnapshot) {
+        if (savesBlocked) return
         Timber.i(
             "GameViewModelSaves.write game=%s core=%s writingSram=%s writingAutoSave=%s",
             game.id,

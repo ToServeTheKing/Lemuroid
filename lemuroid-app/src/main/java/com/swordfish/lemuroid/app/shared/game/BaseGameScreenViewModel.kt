@@ -148,12 +148,21 @@ class BaseGameScreenViewModel(
 
         LibretroDroidSession.create(config, data.saveRAMData, data.initialState)
 
-        observeSessionState()
+        observeSessionState(data.saveRAMData)
     }
 
-    private suspend fun observeSessionState() {
+    private suspend fun observeSessionState(saveRAM: ByteArray?) {
+        var saveChecked = false
         LibretroDroidSession.state
             .collect { sessionState ->
+                if (sessionState == SessionState.Ready && !saveChecked) {
+                    saveChecked = true
+                    if (!saves.isSaveLoaded(saveRAM)) {
+                        sideEffects.requestFailureFinish(
+                            GameMessages.gameErrorMessage(appContext, GameLoaderError.Saves),
+                        )
+                    }
+                }
                 mutableState.update { it.copy(session = sessionState) }
                 if (sessionState is SessionState.Failed) {
                     val errorCode = (sessionState.error as? RetroException)?.errorCode

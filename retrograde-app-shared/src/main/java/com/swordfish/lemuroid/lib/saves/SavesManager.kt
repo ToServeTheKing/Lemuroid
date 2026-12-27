@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.lib.saves
 
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
 import com.swordfish.lemuroid.common.kotlin.writeBytesAtomic
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RetroArchFolder
@@ -18,7 +19,7 @@ class SavesManager(
                 runCatchingWithRetry(FILE_ACCESS_RETRIES) {
                     val saveFile = getSaveFile(game)
                     if (saveFile.exists() && saveFile.length() > 0) {
-                        saveFile.readBytes()
+                        withoutPadding(game, saveFile.readBytes())
                     } else {
                         null
                     }
@@ -39,7 +40,7 @@ class SavesManager(
 
                     val saveFile = getSaveFile(game)
                     val current = if (saveFile.exists()) saveFile.readBytes() else ByteArray(0)
-                    if (!isSameSave(current, data)) {
+                    if (shouldWrite(game, current, data)) {
                         saveFile.writeBytesAtomic(data)
                     }
                 }
@@ -61,19 +62,30 @@ class SavesManager(
         }
 
     /**
-     * Skips writes that carry nothing new, so other devices don't see a newer file for the same save.
-     * mGBA reports 128 KB until it knows a game's real save size, so blank padding is nothing new either.
+     * Drops the blank end mGBA can add to a save: it reports 128 KB until it knows a game's real size.
+     * The engine ignores a save larger than the game's memory, so the padding would cost the whole save.
      */
-    private fun isSameSave(
+    private fun withoutPadding(
+        game: Game,
+        data: ByteArray,
+    ): ByteArray {
+        if (game.systemId != SystemID.GBA.dbname) return data
+        val used = data.indexOfLast { it != BLANK } + 1
+        val size = SAVE_SIZES.firstOrNull { it >= used } ?: return data
+        return if (size < data.size) data.copyOf(size) else data
+    }
+
+    private fun isBlank(data: ByteArray) = data.all { it == BLANK } || data.all { it == 0.toByte() }
+
+    /** Skips saves that carry nothing new, so other devices don't see a newer file, and blank ones over real ones. */
+    private fun shouldWrite(
+        game: Game,
         current: ByteArray,
         data: ByteArray,
     ): Boolean {
-        if (data.size < current.size) return false
-        if (current.indices.any { current[it] != data[it] }) return false
-        if (data.size == current.size) return true
-        val padding = data[current.size]
-        return (padding == 0.toByte() || padding == 0xFF.toByte()) &&
-            (current.size until data.size).all { data[it] == padding }
+        if (isBlank(data) && !isBlank(current)) return false
+        val sameContent = withoutPadding(game, current).contentEquals(withoutPadding(game, data))
+        return !sameContent || data.size < current.size
     }
 
     /** This name should make it compatible with RetroArch so that users can freely sync saves across the two application. */
@@ -81,5 +93,7 @@ class SavesManager(
 
     companion object {
         private const val FILE_ACCESS_RETRIES = 3
+        private const val BLANK = 0xFF.toByte()
+        private val SAVE_SIZES = listOf(512, 8 * 1024, 32 * 1024, 64 * 1024, 128 * 1024)
     }
 }
