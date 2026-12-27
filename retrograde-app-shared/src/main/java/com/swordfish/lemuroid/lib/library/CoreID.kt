@@ -30,6 +30,16 @@ enum class CoreID(
         "Snes9x",
         "libsnes9x_libretro_android.so",
     ),
+    SUPAFAUST(
+        "mednafen_supafaust",
+        "Beetle Supafaust",
+        "libmednafen_supafaust_libretro_android.so",
+    ),
+    PICODRIVE(
+        "picodrive",
+        "PicoDrive",
+        "libpicodrive_libretro_android.so",
+    ),
     GENESIS_PLUS_GX(
         "genesis_plus_gx",
         "Genesis Plus GX",

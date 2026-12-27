@@ -168,6 +168,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             )
             launchOnState(Lifecycle.State.RESUMED) {
                 baseGameScreenViewModel.updateCoreVariables()
+                baseGameScreenViewModel.loadNewerAutoSave()
                 baseGameScreenViewModel.processRumbleEvents()
             }
         }

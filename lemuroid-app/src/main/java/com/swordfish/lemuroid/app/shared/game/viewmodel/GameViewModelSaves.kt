@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
@@ -13,6 +14,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.session.LibretroDroidSession
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -27,11 +29,13 @@ class GameViewModelSaves(
     private val statesPreviewManager: StatesPreviewManager,
     private val sideEffects: GameViewModelSideEffects,
 ) {
+    private var knownAutoSaveDate: Long? = null
     private var currentQuickSave: SaveState? = null
 
     data class SaveSnapshot(
         val sram: ByteArray,
         val autoSave: SaveState?,
+        val screenshot: Bitmap? = null,
     )
 
     suspend fun saveSlot(index: Int) {
@@ -70,10 +74,32 @@ class GameViewModelSaves(
         }
     }
 
-    suspend fun captureSaveSnapshot(): SaveSnapshot {
+    /** Remembers which auto save this session is based on. */
+    suspend fun onAutoSaveKnown() {
+        knownAutoSaveDate = statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID).date
+    }
+
+    /** Picks up an auto save that arrived from another device while this game sat in the background. */
+    suspend fun loadNewerAutoSave() {
+        val known = knownAutoSaveDate ?: return
+        val info = statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID)
+        if (!isAutoSaveEnabled() || !info.exists || info.date <= known) return
+        statesManager.getAutoSave(game, systemCoreConfig.coreID)?.let { loadSaveState(it) }
+        knownAutoSaveDate = info.date
+    }
+
+    suspend fun captureSaveSnapshot(withScreenshot: Boolean = false): SaveSnapshot {
         val sramState = LibretroDroidSession.serializeSRAM()
         val autoSaveState = if (isAutoSaveEnabled()) getCurrentSaveState() else null
-        return SaveSnapshot(sramState, autoSaveState)
+        val screenshot =
+            if (withScreenshot && autoSaveState != null) {
+                withTimeoutOrNull(SCREENSHOT_TIMEOUT_MS) {
+                    runCatching { LibretroDroidSession.takeScreenshot(SCREENSHOT_SIZE, SCREENSHOT_SIZE) }.getOrNull()
+                }
+            } else {
+                null
+            }
+        return SaveSnapshot(sramState, autoSaveState, screenshot)
     }
 
     suspend fun writeSaveSnapshot(snapshot: SaveSnapshot) {
@@ -85,7 +111,11 @@ class GameViewModelSaves(
             snapshot.autoSave != null,
         )
         savesManager.setSaveRAM(game, snapshot.sram)
-        snapshot.autoSave?.let { statesManager.setAutoSave(game, systemCoreConfig.coreID, it) }
+        snapshot.autoSave?.let {
+            statesManager.setAutoSave(game, systemCoreConfig.coreID, it)
+            statesPreviewManager.setPreviewForAutoSave(game, snapshot.screenshot)
+            onAutoSaveKnown()
+        }
     }
 
     private suspend fun getCurrentSaveState(): SaveState {
@@ -126,5 +156,10 @@ class GameViewModelSaves(
     suspend fun loadQuickSave() {
         loadSaveState(currentQuickSave ?: return)
         sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded))
+    }
+
+    companion object {
+        private const val SCREENSHOT_SIZE = 480
+        private const val SCREENSHOT_TIMEOUT_MS = 2000L
     }
 }

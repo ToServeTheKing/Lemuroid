@@ -142,6 +142,8 @@ class BaseGameScreenViewModel(
                 .first()
                 .gameData
 
+        saves.onAutoSaveKnown()
+
         val config = GameSessionConfig.build(appContext, data, systemCoreConfig, settingsManager)
 
         LibretroDroidSession.create(config, data.saveRAMData, data.initialState)
@@ -243,6 +245,12 @@ class BaseGameScreenViewModel(
         }
     }
 
+    fun loadNewerAutoSave() {
+        withLoading {
+            saves.loadNewerAutoSave()
+        }
+    }
+
     fun saveQuickSave() {
         withLoading {
             saves.saveQuickSave()
@@ -278,7 +286,7 @@ class BaseGameScreenViewModel(
         mutableState.update { it.copy(busy = true, exiting = true) }
         GameService.schedule {
             runCatching {
-                saves.writeSaveSnapshot(saves.captureSaveSnapshot())
+                saves.writeSaveSnapshot(saves.captureSaveSnapshot(withScreenshot = true))
             }
             sideEffects.requestSuccessfulFinish()
         }

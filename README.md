@@ -1,3 +1,8 @@
+> This is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) that shares its saves with RetroArch.
+> Games, in-game saves and save states live in `RetroArch/{roms,saves,states}/<console>` on shared storage, in
+> RetroArch's own file formats, so a sync tool such as Syncthing can keep a phone in step with RetroArch elsewhere.
+> See `lemuroid-app/shared-cores/README.md` for the emulator versions.
+
 # Lemuroid
 
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"

@@ -136,9 +136,7 @@ data class GameSystem(
                     R.string.game_system_abbr_snes,
                     listOf(
                         SystemCoreConfig(
-                            CoreID.SNES9X,
-                            exposedSettings = listOf(ExposedSetting("snes9x_overscan", R.string.setting_snes9x_overscan)),
-                            defaultSettings = listOf(CoreVariable("snes9x_overscan", "auto")),
+                            CoreID.SUPAFAUST,
                             controllerConfigs =
                                 hashMapOf(
                                     0 to arrayListOf(ControllerConfigs.SNES),
@@ -429,21 +427,7 @@ data class GameSystem(
                     R.string.game_system_abbr_gg,
                     listOf(
                         SystemCoreConfig(
-                            CoreID.GENESIS_PLUS_GX,
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "genesis_plus_gx_lcd_filter",
-                                        R.string.setting_genesis_plus_gx_lcd_filter,
-                                    ),
-                                ),
-                            exposedAdvancedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "genesis_plus_gx_no_sprite_limit",
-                                        R.string.setting_genesis_plus_gx_no_sprite_limit,
-                                    ),
-                                ),
+                            CoreID.PICODRIVE,
                             controllerConfigs =
                                 hashMapOf(
                                     0 to arrayListOf(ControllerConfigs.GG),

@@ -3,11 +3,13 @@ package com.swordfish.lemuroid.lib.saves
 import com.swordfish.lemuroid.common.kotlin.readBytesUncompressedAtomic
 import com.swordfish.lemuroid.common.kotlin.readTextAtomic
 import com.swordfish.lemuroid.common.kotlin.runCatchingWithRetry
+import com.swordfish.lemuroid.common.kotlin.writeBytesAtomic
 import com.swordfish.lemuroid.common.kotlin.writeBytesCompressedAtomic
 import com.swordfish.lemuroid.common.kotlin.writeTextAtomic
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.RetroArchFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -23,7 +25,12 @@ class StatesManager(
     ): SaveState? =
         withContext(Dispatchers.IO) {
             assert(index in 0 until MAX_STATES)
-            getSaveState(getSlotSaveFileName(game, index), coreID.coreName)
+            val sharedFile = RetroArchFolder.slotStateFile(game, index)
+            if (sharedFile != null) {
+                getSharedState(sharedFile)
+            } else {
+                getSaveState(getSlotSaveFileName(game, index), coreID.coreName)
+            }
         }
 
     suspend fun setSlotSave(
@@ -33,7 +40,12 @@ class StatesManager(
         index: Int,
     ) = withContext(Dispatchers.IO) {
         assert(index in 0 until MAX_STATES)
-        setSaveState(getSlotSaveFileName(game, index), coreID.coreName, saveState)
+        val sharedFile = RetroArchFolder.slotStateFile(game, index)
+        if (sharedFile != null) {
+            setSharedState(sharedFile, saveState)
+        } else {
+            setSaveState(getSlotSaveFileName(game, index), coreID.coreName, saveState)
+        }
     }
 
     suspend fun getAutoSaveInfo(
@@ -41,16 +53,22 @@ class StatesManager(
         coreID: CoreID,
     ): SaveInfo =
         withContext(Dispatchers.IO) {
-            val autoSaveFile = getStateFile(getAutoSaveFileName(game), coreID.coreName)
-            val autoSaveHasData = autoSaveFile.length() > 0
-            SaveInfo(autoSaveFile.exists() && autoSaveHasData, autoSaveFile.lastModified())
+            val autoSaveFile =
+                RetroArchFolder.autoStateFile(game)
+                    ?: getStateFile(getAutoSaveFileName(game), coreID.coreName)
+            SaveInfo(autoSaveFile.length() > 0, autoSaveFile.lastModified())
         }
 
     suspend fun getAutoSave(
         game: Game,
         coreID: CoreID,
     ) = withContext(Dispatchers.IO) {
-        getSaveState(getAutoSaveFileName(game), coreID.coreName)
+        val sharedFile = RetroArchFolder.autoStateFile(game)
+        if (sharedFile != null) {
+            getSharedState(sharedFile)
+        } else {
+            getSaveState(getAutoSaveFileName(game), coreID.coreName)
+        }
     }
 
     suspend fun setAutoSave(
@@ -58,7 +76,12 @@ class StatesManager(
         coreID: CoreID,
         saveState: SaveState,
     ) = withContext(Dispatchers.IO) {
-        setSaveState(getAutoSaveFileName(game), coreID.coreName, saveState)
+        val sharedFile = RetroArchFolder.autoStateFile(game)
+        if (sharedFile != null) {
+            setSharedState(sharedFile, saveState)
+        } else {
+            setSaveState(getAutoSaveFileName(game), coreID.coreName, saveState)
+        }
     }
 
     suspend fun getSavedSlotsInfo(
@@ -67,10 +90,26 @@ class StatesManager(
     ): List<SaveInfo> =
         withContext(Dispatchers.IO) {
             (0 until MAX_STATES)
-                .map { getStateFile(getSlotSaveFileName(game, it), coreID.coreName) }
-                .map { SaveInfo(it.exists(), it.lastModified()) }
+                .map {
+                    RetroArchFolder.slotStateFile(game, it)
+                        ?: getStateFile(getSlotSaveFileName(game, it), coreID.coreName)
+                }.map { SaveInfo(it.exists(), it.lastModified()) }
                 .toList()
         }
+
+    private suspend fun getSharedState(file: File): SaveState? =
+        runCatchingWithRetry(FILE_ACCESS_RETRIES) {
+            if (file.exists()) SaveState(RetroArchState.decode(file.readBytes()), SaveState.Metadata()) else null
+        }.getOrNull()
+
+    private suspend fun setSharedState(
+        file: File,
+        saveState: SaveState,
+    ) {
+        runCatchingWithRetry(FILE_ACCESS_RETRIES) {
+            file.writeBytesAtomic(RetroArchState.encode(saveState.state))
+        }
+    }
 
     private suspend fun getSaveState(
         fileName: String,
@@ -149,7 +188,7 @@ class StatesManager(
     ) = "${game.fileName}.slot${index + 1}"
 
     companion object {
-        const val MAX_STATES = 4
+        const val MAX_STATES = 12
         private const val FILE_ACCESS_RETRIES = 3
     }
 }

@@ -11,6 +11,7 @@ import com.swordfish.lemuroid.app.utils.android.displayErrorDialog
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.RetroArchFolder
 import javax.inject.Inject
 
 class StorageFrameworkPickerLauncher : RetrogradeActivity() {
@@ -92,6 +93,11 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
         private const val REQUEST_CODE_PICK_FOLDER = 1
 
         fun pickFolder(context: Context) {
+            // Games in the shared RetroArch folder are found by themselves, there is nothing to pick.
+            if (RetroArchFolder.isReadable()) {
+                LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
+                return
+            }
             context.startActivity(Intent(context, StorageFrameworkPickerLauncher::class.java))
         }
     }

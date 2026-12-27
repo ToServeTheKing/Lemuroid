@@ -11,11 +11,14 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("main").jniLibs.srcDir("shared-cores")
     sourceSets.maybeCreate("freeDynamic").assets.srcDir(layout.buildDirectory.dir("generated/core-hashes").get().asFile)
     defaultConfig {
+        // Phones only; the 64-bit x86 build is for the emulator and comes from the debug variant.
+        if (gradle.startParameter.taskNames.any { "Release" in it }) ndk.abiFilters += "arm64-v8a"
         versionCode = 257
-        versionName = "1.18.0" // Always remember to update Cores Tag!
-        applicationId = "com.swordfish.lemuroid"
+        versionName = "1.18.0-shared.1" // Always remember to update Cores Tag!
+        applicationId = "com.swordfish.lemuroid.shared"
     }
     flavorDimensions += listOf("opensource", "cores")
 
@@ -77,6 +80,13 @@ android {
         jniLibs {
             // Stripping created some issues with some libretro cores such as ppsspp
             keepDebugSymbols += setOf("*/*/*_libretro_android.so")
+            // shared-cores holds the same emulator builds as the other devices, so save states match.
+            pickFirsts +=
+                setOf("fceumm", "gambatte", "genesis_plus_gx", "mednafen_ngp", "mgba")
+                    .map { "**/lib${it}_libretro_android.so" }
+            excludes +=
+                setOf("fbneo", "mame2003_plus", "azahar", "armsx2", "citra", "ppsspp", "dolphin", "snes9x")
+                    .map { "**/lib${it}_libretro_android.so" }
             useLegacyPackaging = true
         }
         resources {
@@ -90,10 +100,10 @@ android {
         }
 
         maybeCreate("release").apply {
-            storeFile = file("$rootDir/release.jks")
+            storeFile = file(System.getenv("LEMUROID_KEYSTORE") ?: "$rootDir/release.jks")
             keyAlias = "lemuroid"
-            storePassword = "lemuroid"
-            keyPassword = "lemuroid"
+            storePassword = System.getenv("LEMUROID_KEYSTORE_PASSWORD") ?: "lemuroid"
+            keyPassword = System.getenv("LEMUROID_KEYSTORE_PASSWORD") ?: "lemuroid"
         }
     }
 

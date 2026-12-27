@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -80,6 +84,7 @@ import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
@@ -99,13 +104,18 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.RetroArchFolder
 import dagger.Provides
 import de.charlex.compose.material3.HtmlText
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+
+private const val SHARED_FOLDER_PREFERENCES = "shared_folder"
+private const val SHARED_FOLDER_SCANNED = "scanned"
 
 @OptIn(DelicateCoroutinesApi::class)
 class MainActivity :
@@ -164,6 +174,8 @@ class MainActivity :
             reviewManager.initialize(applicationContext)
         }
 
+        requestSharedFolderAccess()
+
         setContent {
             val navController = rememberNavController()
             LemuroidApp(
@@ -173,6 +185,33 @@ class MainActivity :
             ) {
                 MainScreen(navController)
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        scanSharedFolderOnce()
+    }
+
+    private fun scanSharedFolderOnce() {
+        GlobalScope.safeLaunch(Dispatchers.IO) {
+            val preferences = getSharedPreferences(SHARED_FOLDER_PREFERENCES, MODE_PRIVATE)
+            if (preferences.getBoolean(SHARED_FOLDER_SCANNED, false) || !RetroArchFolder.isReadable()) return@safeLaunch
+            preferences.edit().putBoolean(SHARED_FOLDER_SCANNED, true).apply()
+            LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+        }
+    }
+
+    /** Games and saves live in the shared RetroArch folder, which needs the "all files" permission. */
+    private fun requestSharedFolderAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) return
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
         }
     }
 
